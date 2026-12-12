@@ -1,0 +1,12 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+const entries=(await getCollection('shelf',({data})=>!data.draft)).sort((a,b)=>b.data.date.getTime()-a.data.date.getTime());
+---
+<Base title="Shelf">
+<p class="eyebrow">03 / Things worth keeping</p><h1>Shelf</h1><p>Interesting things found along the way.</p>
+{entries.length===0?<p class="empty">The shelf is empty for now.</p>:<section class="directory" aria-label="Shelf entries">
+{entries.map(entry=><a href={`/shelf/${entry.id}/`}><span class="index-no"><time datetime={entry.data.date.toISOString()}>{entry.data.date.toISOString().slice(0,10)}</time></span><span><strong>{entry.data.title}</strong><small>{entry.data.description}</small></span><span class="arrow" aria-hidden="true">↗</span></a>)}
+</section>}
+</Base>
+<style>.directory a{grid-template-columns:minmax(6rem,auto) 1fr auto}@media(max-width:450px){.directory a{grid-template-columns:1fr auto}.directory a>.index-no{grid-column:1/-1}}</style>
