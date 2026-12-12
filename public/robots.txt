@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kzlskl.github.io/sitemap.xml
