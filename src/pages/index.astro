@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+const recent = (await Promise.all((['notebook','workshop','shelf'] as const).map(async section => (await getCollection(section,({data})=>!data.draft)).map(entry=>({section,entry}))))).flat().sort((a,b)=>b.entry.data.date.getTime()-a.entry.data.date.getTime()||a.entry.id.localeCompare(b.entry.id)).slice(0,5);
+const sections = [
+{ href:'/workshop/', title:'Workshop', text:'Projects, experiments and unfinished ideas.' },
+{ href:'/notebook/', title:'Notebook', text:'Notes, thoughts and things I learn along the way.' },
+{ href:'/shelf/', title:'Shelf', text:'A collection of interesting things.' }
+];
+---
+<Base title="Home">
+<section class="intro"><p class="eyebrow">A LITTLE CORNER OF THE INTERNET</p><h1>Hey, I'm kzlskl.</h1>
+<p>I like making things, taking things apart, and figuring out how they work.</p>
+<p>My curiosity tends to wander. I enjoy exploring Linux, open-source software, games, and making little things just to see what happens.</p>
+<p>This is my little corner of the internet.</p>
+<p>A place for projects, experiments, unfinished ideas, things I've learned, and occasional thoughts about things that have absolutely nothing to do with technology.</p>
+<p>Not everything here is polished. That's part of the point.</p>
+<p>Make yourself at home.</p></section>
+<section class="directory" aria-labelledby="explore"><div class="section-heading"><h2 id="explore">Have a look around</h2><span class="index-no">INDEX / 01–03</span></div>
+{sections.map((item,i)=><a href={item.href}><span class="index-no">0{i+1}</span><span><strong>{item.title}</strong><small>{item.text}</small></span><span class="arrow" aria-hidden="true">↗</span></a>)}
+</section>
+{recent.length>0 && <section class="directory recent" aria-labelledby="recent"><div class="section-heading"><h2 id="recent">Lately</h2><span class="index-no">RECENT / 05</span></div>{recent.map(({section,entry})=><a href={`/${section}/${entry.id}/`}><span class="index-no"><time datetime={entry.data.date.toISOString()}>{entry.data.date.toISOString().slice(0,10)}</time><br/>{section}</span><span><strong>{entry.data.title}</strong><small>{entry.data.description}</small></span><span class="arrow" aria-hidden="true">↗</span></a>)}</section>}
+</Base>
+<style>.recent a{grid-template-columns:minmax(6rem,auto) 1fr auto}@media(max-width:450px){.recent a{grid-template-columns:1fr auto}.recent a>.index-no{grid-column:1/-1}}</style>
