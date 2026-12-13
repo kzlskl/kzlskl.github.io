@@ -1,0 +1,84 @@
+name: Publish blog
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish after successful checks"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blog-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check tracked files
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess, sys
+          names = subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
+          patterns = [
+              rb'-----BEGIN [A-Z ]*PRIVATE KEY-----',
+              rb'gh[pousr]_[A-Za-z0-9]{30,}',
+              rb'github_pat_[A-Za-z0-9_]{30,}',
+              rb'AKIA[0-9A-Z]{16}',
+              rb'sk-[A-Za-z0-9_-]{30,}',
+          ]
+          failed = False
+          for name in filter(None, names):
+              p = pathlib.Path(name)
+              if p.is_symlink() or p.name.startswith('.env') or p.suffix.lower() in {'.pem','.key','.p12','.pfx'}:
+                  failed = True
+                  continue
+              if name == '.github/workflows/deploy.yml':
+                  continue
+              if any(re.search(pattern, p.read_bytes()) for pattern in patterns):
+                  failed = True
+          if failed:
+              sys.exit('Potential sensitive material detected; inspect locally before publishing.')
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: node scripts/check-content.mjs
+      - run: npm run build
+      - run: node scripts/check-build.mjs
+      - run: node scripts/check-budget.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - name: Upload site
+        if: inputs.publish
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
